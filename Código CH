@@ -1,0 +1,137 @@
+import random
+
+OPERATORS = ['+', '-', '*', '/']
+DIGITS = '0123456789'
+
+
+def eval_is_integer(expr):
+    """Evalúa una expresión y confirma si su resultado es entero exacto."""
+    try:
+        val = eval(expr)
+    except Exception:
+        return False, None
+
+    if isinstance(val, int):
+        return True, val
+
+    if isinstance(val, float) and abs(val - round(val)) < 1e-9:
+        return True, int(round(val))
+
+    return False, None
+
+
+def digits_of_number_str(s):
+    return [c for c in s if c.isdigit()]
+
+
+def valid_operand_digits(candidate_digits, used_digits):
+    """Verifica que los dígitos del operando no se repitan ni estén usados antes."""
+    if len(set(candidate_digits)) != len(candidate_digits):
+        return False
+    return all(d not in used_digits for d in candidate_digits)
+
+
+def build_random_operand(available_digits, max_len=2):
+    """Genera un número de 1–2 dígitos sin repetir dígitos ya utilizados."""
+    if not available_digits:
+        return None
+
+    possible_lengths = [1]
+    if len(available_digits) >= 2 and any(d != '0' for d in available_digits):
+        possible_lengths.append(2)
+
+    length = random.choice(possible_lengths)
+
+    if length == 1:
+        return random.choice(list(available_digits))
+
+    # Para dos dígitos, el primero no puede ser cero
+    first_choices = [d for d in available_digits if d != '0']
+    if not first_choices:
+        return None
+
+    d1 = random.choice(first_choices)
+    remaining = set(available_digits) - {d1}
+
+    if not remaining:
+        return None
+
+    d2 = random.choice(list(remaining))
+    return d1 + d2
+
+
+def try_build_expression(max_operands=5):
+    """Intenta generar una expresión válida cumpliendo todas las restricciones."""
+    operators_count = random.randint(1, min(4, max_operands - 1))
+    ops = random.sample(OPERATORS, operators_count)
+    operands_count = operators_count + 1
+
+    available_digits = set(DIGITS)
+    used_digits = set()
+    operands = []
+
+    for _ in range(operands_count):
+        success = False
+        for _ in range(40):
+            cand = build_random_operand(available_digits)
+            if cand is None:
+                break
+            if valid_operand_digits(list(cand), used_digits):
+                operands.append(cand)
+                for d in cand:
+                    used_digits.add(d)
+                    available_digits.discard(d)
+                success = True
+                break
+        if not success:
+            return None
+
+    expr_parts = []
+    for i, opnd in enumerate(operands):
+        expr_parts.append(opnd)
+        if i < len(ops):
+            expr_parts.append(ops[i])
+    expr = ''.join(expr_parts)
+
+    if '/0' in expr:
+        return None
+
+    ok, value = eval_is_integer(expr)
+    if not ok:
+        return None
+
+    if value < 0 or value > 99:
+        return None
+
+    result_str = str(value)
+    res_digits = digits_of_number_str(result_str)
+
+    if len(set(res_digits)) != len(res_digits):
+        return None
+
+    if any(d in used_digits for d in res_digits):
+        return None
+
+    return expr, value
+
+
+def generate_exercises(n=20, max_attempts=20000):
+    """Genera N ejercicios válidos siguiendo todas las reglas."""
+    found = []
+    attempts = 0
+
+    while len(found) < n and attempts < max_attempts:
+        attempts += 1
+        item = try_build_expression()
+        if item is not None:
+            expr, val = item
+            if expr not in [e for e, _ in found]:
+                found.append((expr, val))
+
+    return found
+
+
+# Ejemplo de uso:
+# ejercicios = generate_exercises(20)
+# for e, r in ejercicios:
+#     print(f"{e} = {r}")
